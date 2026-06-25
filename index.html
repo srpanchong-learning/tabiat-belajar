@@ -205,33 +205,42 @@ const Store = {
 };
 
 /* ============ constants ============ */
-/* Class rosters — Sekolah Rendah Panchong, Tutong Kluster 5 (Tahun 2026) */
+/* Class rosters — Sekolah Rendah Panchong, Tutong Kluster 5 (Tahun 2026).
+   Each pupil has a fixed roster number (n) used to build their data ID, so
+   names are display-only and can NEVER cause data collisions. Labels are
+   short (no full names in this public file). If two labels would match,
+   they already include enough of the second name to tell pupils apart. */
 const CLASSES = {
   "T4": { label:"Tahun 4 — Mekar Bijak", year:4, names:[
-    "Aryan Anak Asmaddey",
-    "Muhammad Afiq Ahnaf Bin Muhammad Saiful Syazwan",
-    "Muhammad Aniq Izzuddin Bin Mohammad Sharul Azmi",
-    "Muhammad Danish Al-Shafie Bin Norshahadani",
-    "Nur Alisha Az-Zahara Binti Abdul Hadi",
-    "Muhammad Nur'raiyyan Ehsan Al-Ghazali Bin Abdullah",
-    "Nurul Miasarah Binti Yan Sumardie",
-    "Nur Amirah Qarirah Binti Abdullah",
-    "Nurhaziqah Binti Hj Abdul Aziz",
-    "Noreaddyratul Rafyikah Binti Remeoeaddy",
-    "Shareena Shaqirah Binti Sah Mohamad Pazan"
+    {n:1,  label:"Aryan A."},
+    {n:2,  label:"Afiq Ahnaf"},
+    {n:3,  label:"Aniq Izzuddin"},
+    {n:4,  label:"Danish Al-Shafie"},
+    {n:5,  label:"Nur Alisha"},
+    {n:6,  label:"Nur'raiyyan E."},
+    {n:7,  label:"Nurul Miasarah"},
+    {n:8,  label:"Nur Amirah"},
+    {n:9,  label:"Nurhaziqah"},
+    {n:10, label:"Rafyikah"},
+    {n:11, label:"Shareena"}
   ]},
   "T5": { label:"Tahun 5 — Mekar Cemerlang", year:5, names:[
-    "Aryan Ardy Bin Sapery",
-    "Mohammad Norandika Fardy Bin Haji Mohammad Nordarwandy",
-    "Shan Erineo Bin Shandrin",
-    "Aisyah Az-Zahra Binti Muslim",
-    "Nurul Rizawanina Binti Muhammad Malik Reduan",
-    "Roshamizzah Binti Roslan",
-    "Siti Nur'Haisyah Binti Mohammad Sharul Azmi"
+    {n:1, label:"Aryan Ardy"},
+    {n:2, label:"Norandika"},
+    {n:3, label:"Shan Erineo"},
+    {n:4, label:"Aisyah"},
+    {n:5, label:"Rizawanina"},
+    {n:6, label:"Roshamizzah"},
+    {n:7, label:"Siti Nur'Haisyah"}
   ]}
 };
 function classOptions(){ return Object.entries(CLASSES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join(''); }
-function nameOptions(cc){ const c=CLASSES[cc]; if(!c) return ''; return c.names.map(n=>`<option value="${n}">${n}</option>`).join(''); }
+function nameOptions(cc){
+  const c=CLASSES[cc]; if(!c) return '';
+  // value = roster number (stable ID); text = label (display only)
+  return c.names.map(p=>`<option value="${p.n}">${p.label}</option>`).join('');
+}
+function pupilByNum(cc,n){ const c=CLASSES[cc]; if(!c) return null; return c.names.find(p=>String(p.n)===String(n))||null; }
 
 const DAYS = ["Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu","Ahad"];
 const DAYS_SHORT = ["Isn","Sel","Rab","Kha","Jum","Sab","Ahd"];
@@ -331,14 +340,16 @@ function onClassChange(){
 
 async function pupilLogin(){
   const cc=document.getElementById('cc').value;
-  const nm=document.getElementById('nm').value;
-  if(!cc||!nm){ toast("Pilih kelas & nama"); return; }
+  const num=document.getElementById('nm').value;
+  if(!cc||!num){ toast("Pilih kelas & nama"); return; }
+  const p=pupilByNum(cc,num);
+  if(!p){ toast("Nama tidak sah"); return; }
   const year=CLASSES[cc].year;
-  const id = cc+"_"+nm.toLowerCase().replace(/[^a-z0-9]/g,"");
+  const id = cc+"_"+num;                 // stable, collision-proof ID
   S.role="pupil";
-  S.pupil = {id, name:nm, classCode:cc, year};
+  S.pupil = {id, name:p.label, classCode:cc, year, num};
   let plan = await Store.get("plan:"+id);
-  await Store.sset("roster:"+id, {id, name:nm, classCode:cc, year});
+  await Store.sset("roster:"+id, {id, name:p.label, classCode:cc, year, num});
   if(!plan){ renderSetupIntro(); }
   else { S.plan=plan; renderCheckin(); }
 }
@@ -572,8 +583,10 @@ function onParentClassChange(){
 }
 async function parentView(){
   const cc=document.getElementById('cc').value;
-  const nm=document.getElementById('nm').value;
-  const id=cc+"_"+nm.toLowerCase().replace(/[^a-z0-9]/g,"");
+  const num=document.getElementById('nm').value;
+  const p=pupilByNum(cc,num);
+  const nm=p?p.label:"";
+  const id=cc+"_"+num;
   const dates=weekDates(); let done=0,planned=0,active=0;
   const plan=await Store.get("plan:"+id);
   if(!plan){ el.innerHTML=`<button class="link" onclick="goParentLogin()">← Kembali</button>
