@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tabiat Belajar</title>
+<!-- Firebase SDK (compat build = simple global firebase.*) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  /* ===== Design tokens =====
+     Subject: primary-school study-habit tracker, Brunei, Yr4/5.
+     Direction: warm, encouraging, "growth" feel — a sprouting plant motif
+     for habits taking root. Not exam-pressure; this is gentle daily ritual.
+     Palette: ink navy, paper, a fresh leaf-green as the growth accent,
+     a warm sun-amber for streaks/reward, soft clay for skip/neutral. */
+  :root{
+    --ink:#1f2a37; --paper:#fbf9f4; --card:#ffffff;
+    --leaf:#3a9d5d; --leaf-soft:#e3f1e8;
+    --sun:#f0a531; --sun-soft:#fdeecd;
+    --clay:#c47d62; --clay-soft:#f6e7e0;
+    --line:#e7e2d8; --muted:#7c8590;
+    --shadow:0 2px 0 rgba(31,42,55,.06), 0 8px 24px rgba(31,42,55,.07);
+    --r:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--paper); color:var(--ink);
+    -webkit-tap-highlight-color:transparent;
+    line-height:1.45;
+  }
+  .wrap{max-width:560px;margin:0 auto;padding:20px 18px 96px;min-height:100%}
+  h1{font-size:1.5rem;font-weight:800;letter-spacing:-.02em}
+  h2{font-size:1.15rem;font-weight:800;margin-bottom:2px}
+  .sub{color:var(--muted);font-size:.9rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+    box-shadow:var(--shadow);padding:18px;margin:14px 0}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:12px;font-weight:700}
+  .btn{background:var(--ink);color:#fff;padding:14px 18px;font-size:1rem;width:100%}
+  .btn:active{transform:translateY(1px)}
+  .btn-leaf{background:var(--leaf)}
+  .btn-ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+  input,select{font-family:inherit;font-size:1rem;padding:12px 14px;border:1.5px solid var(--line);
+    border-radius:12px;width:100%;background:var(--card);color:var(--ink)}
+  label{font-weight:700;font-size:.9rem;display:block;margin:14px 0 6px}
+  .row{display:flex;gap:10px}
+  .pill{display:inline-block;padding:5px 12px;border-radius:999px;font-size:.78rem;font-weight:800}
+  .pill-leaf{background:var(--leaf-soft);color:var(--leaf)}
+  .pill-sun{background:var(--sun-soft);color:#b9791a}
+  .pill-clay{background:var(--clay-soft);color:var(--clay)}
+  .hidden{display:none!important}
+  .center{text-align:center}
+  .muted{color:var(--muted)}
+  .role-grid{display:grid;gap:12px;margin-top:18px}
+  .role{display:flex;align-items:center;gap:14px;text-align:left;background:var(--card);
+    border:1.5px solid var(--line);border-radius:var(--r);padding:18px;width:100%}
+  .role:active{transform:translateY(1px)}
+  .role .emo{font-size:1.8rem}
+  .role b{display:block;font-size:1.05rem}
+  .role span{color:var(--muted);font-size:.85rem;font-weight:500}
+
+  /* sprout logo */
+  .sprout{width:54px;height:54px;display:block;margin:0 auto 6px}
+
+  /* check-in slot */
+  .slot{border:1.5px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;transition:.15s}
+  .slot.done{border-color:var(--leaf);background:var(--leaf-soft)}
+  .slot.skip{border-color:var(--clay);background:var(--clay-soft)}
+  .slot-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .slot-info b{font-size:1.02rem}
+  .slot-info .t{color:var(--muted);font-size:.82rem;font-weight:600}
+  .mark{display:flex;gap:8px}
+  .mark button{width:46px;height:46px;font-size:1.3rem;border:1.5px solid var(--line);background:var(--card)}
+  .mark button.on-done{background:var(--leaf);border-color:var(--leaf)}
+  .mark button.on-skip{background:var(--clay);border-color:var(--clay)}
+  .followup{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .chip{padding:9px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);
+    font-size:.85rem;font-weight:700}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .emo-row{display:flex;gap:10px;margin-top:6px}
+  .emo-row button{flex:1;padding:10px;font-size:1.4rem;border:1.5px solid var(--line);background:var(--card)}
+  .emo-row button.on{background:var(--sun-soft);border-color:var(--sun)}
+
+  /* weekly bar */
+  .week{display:flex;gap:6px;margin-top:8px}
+  .week .d{flex:1;text-align:center}
+  .week .dot{height:34px;border-radius:9px;background:var(--line);display:flex;align-items:center;
+    justify-content:center;font-size:1rem;color:#fff}
+  .week .dot.fill{background:var(--leaf)}
+  .week .lab{font-size:.7rem;color:var(--muted);margin-top:4px;font-weight:700}
+  .streak{display:flex;align-items:center;gap:10px;background:var(--sun-soft);
+    border-radius:14px;padding:14px;margin-top:14px}
+  .streak .big{font-size:1.8rem;font-weight:900;color:#b9791a}
+
+  /* setup wizard */
+  .step-dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
+  .step-dots i{width:8px;height:8px;border-radius:99px;background:var(--line)}
+  .step-dots i.on{background:var(--ink);width:22px}
+  .subj-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .subj{border:1.5px solid var(--line);border-radius:14px;padding:14px;text-align:center;background:var(--card);font-weight:700}
+  .subj.on{border-color:var(--leaf);background:var(--leaf-soft)}
+  .subj .ic{font-size:1.5rem;display:block;margin-bottom:4px}
+  .daysel{display:flex;gap:6px;flex-wrap:wrap}
+  .daysel button{flex:1;min-width:42px;padding:12px 0;border:1.5px solid var(--line);background:var(--card);border-radius:10px;font-weight:800}
+  .daysel button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .timesel{display:flex;gap:8px}
+  .timesel button{flex:1;padding:12px;border:1.5px solid var(--line);background:var(--card);border-radius:10px;font-weight:700}
+  .timesel button.on{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+
+  /* dashboard */
+  .stat{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
+  .stat:last-child{border:none}
+  .stat .n{font-size:1.4rem;font-weight:900}
+  .heat{width:100%;border-collapse:collapse;font-size:.78rem;margin-top:8px}
+  .heat th,.heat td{padding:6px;text-align:center;border:1px solid var(--line)}
+  .heat th{font-weight:800;background:var(--paper)}
+  .heat td{font-weight:700}
+  .bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:var(--leaf)}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .link{background:none;color:var(--muted);font-weight:700;font-size:.85rem;width:auto;padding:6px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);
+    color:#fff;padding:12px 20px;border-radius:99px;font-weight:700;opacity:0;transition:.3s;pointer-events:none;z-index:50}
+  .toast.show{opacity:1}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   FIREBASE CONFIG  —  PASTE YOUR NEW PROJECT'S CONFIG HERE
+   Firebase console → Project settings → Your apps → Web app → Config
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyBSya7p4TdCu2z2RYLB6_axsw0HR_Mxyfc",
+  authDomain: "tabiat-belajar.firebaseapp.com",
+  projectId: "tabiat-belajar",
+  storageBucket: "tabiat-belajar.firebasestorage.app",
+  messagingSenderId: "650730880437",
+  appId: "1:650730880437:web:ba2908decad2268c2dedfc",
+  measurementId: "G-2T16JM4NCW"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const CONFIG_READY = firebaseConfig.apiKey !== "PASTE_HERE";
+
+/* =====================================================================
+   DATA LAYER
+   Firestore schema (single app, separate project):
+     pupils/{pupilId}                 -> {id,name,classCode,year}
+     plans/{pupilId}                  -> {plan:[...]}
+     logs/{pupilId}_{date}            -> {pupil,name,year,classCode,date,entries:{...}}
+   The old code used string keys like "plan:ID", "log:ID:DATE", "roster:ID",
+   "slog:ID:DATE". We route those onto the collections above so the rest of
+   the app is unchanged. (No separate shared/personal split — Firestore is
+   shared by nature; security rules below control access.)
+   ===================================================================== */
+const DB = {
+  async get(k){
+    try{
+      if(k.startsWith("plan:")){ const id=k.slice(5);
+        const d=await db.collection("plans").doc(id).get(); return d.exists?d.data().plan:null; }
+      if(k.startsWith("log:")){ const rest=k.slice(4); const [id,date]=splitLast(rest);
+        const d=await db.collection("logs").doc(id+"_"+date).get(); return d.exists?d.data().entries:null; }
+      if(k.startsWith("roster:")){ const id=k.slice(7);
+        const d=await db.collection("pupils").doc(id).get(); return d.exists?d.data():null; }
+      if(k.startsWith("slog:")){ const rest=k.slice(5); const [id,date]=splitLast(rest);
+        const d=await db.collection("logs").doc(id+"_"+date).get(); return d.exists?d.data():null; }
+      return null;
+    }catch(e){ console.error("DB.get",k,e); return null; }
+  },
+  async set(k,v){
+    try{
+      if(k.startsWith("plan:")){ const id=k.slice(5);
+        await db.collection("plans").doc(id).set({plan:v}); return; }
+      if(k.startsWith("log:")){ const rest=k.slice(4); const [id,date]=splitLast(rest);
+        // merge entries; also stamp meta so teacher query works
+        const meta = S.pupil ? {pupil:S.pupil.id,name:S.pupil.name,year:S.pupil.year,classCode:S.pupil.classCode,date} : {date};
+        await db.collection("logs").doc(id+"_"+date).set({...meta, entries:v}, {merge:true}); return; }
+      if(k.startsWith("roster:")){ const id=k.slice(7);
+        await db.collection("pupils").doc(id).set(v,{merge:true}); return; }
+      if(k.startsWith("slog:")){ const rest=k.slice(5); const [id,date]=splitLast(rest);
+        await db.collection("logs").doc(id+"_"+date).set(v,{merge:true}); return; }
+    }catch(e){ console.error("DB.set",k,e); }
+  },
+  // teacher needs: all pupils in a class, and all logs for a pupil over the week.
+  async pupilsByClass(cc){
+    try{ const q=await db.collection("pupils").where("classCode","==",cc).get();
+      return q.docs.map(d=>d.data()); }catch(e){ console.error(e); return []; }
+  }
+};
+function splitLast(s){ const i=s.lastIndexOf(":"); return [s.slice(0,i), s.slice(i+1)]; }
+
+/* back-compat aliases so existing calls (Store.get / .sget etc.) keep working */
+const Store = {
+  get:(k)=>DB.get(k), set:(k,v)=>DB.set(k,v),
+  sget:(k)=>DB.get(k), sset:(k,v)=>DB.set(k,v),
+  list:async()=>[], slist:async(p)=>[]   // replaced by pupilsByClass for teacher
+};
+
+/* ============ constants ============ */
+/* Class rosters — Sekolah Rendah Panchong, Tutong Kluster 5 (Tahun 2026) */
+const CLASSES = {
+  "T4": { label:"Tahun 4 — Mekar Bijak", year:4, names:[
+    "Aryan Anak Asmaddey",
+    "Muhammad Afiq Ahnaf Bin Muhammad Saiful Syazwan",
+    "Muhammad Aniq Izzuddin Bin Mohammad Sharul Azmi",
+    "Muhammad Danish Al-Shafie Bin Norshahadani",
+    "Nur Alisha Az-Zahara Binti Abdul Hadi",
+    "Muhammad Nur'raiyyan Ehsan Al-Ghazali Bin Abdullah",
+    "Nurul Miasarah Binti Yan Sumardie",
+    "Nur Amirah Qarirah Binti Abdullah",
+    "Nurhaziqah Binti Hj Abdul Aziz",
+    "Noreaddyratul Rafyikah Binti Remeoeaddy",
+    "Shareena Shaqirah Binti Sah Mohamad Pazan"
+  ]},
+  "T5": { label:"Tahun 5 — Mekar Cemerlang", year:5, names:[
+    "Aryan Ardy Bin Sapery",
+    "Mohammad Norandika Fardy Bin Haji Mohammad Nordarwandy",
+    "Shan Erineo Bin Shandrin",
+    "Aisyah Az-Zahra Binti Muslim",
+    "Nurul Rizawanina Binti Muhammad Malik Reduan",
+    "Roshamizzah Binti Roslan",
+    "Siti Nur'Haisyah Binti Mohammad Sharul Azmi"
+  ]}
+};
+function classOptions(){ return Object.entries(CLASSES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join(''); }
+function nameOptions(cc){ const c=CLASSES[cc]; if(!c) return ''; return c.names.map(n=>`<option value="${n}">${n}</option>`).join(''); }
+
+const DAYS = ["Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu","Ahad"];
+const DAYS_SHORT = ["Isn","Sel","Rab","Kha","Jum","Sab","Ahd"];
+const SUBJECTS = [
+  {id:"bm", name:"Bahasa Melayu", ic:"📖"},
+  {id:"bi", name:"English", ic:"🔤"},
+  {id:"mt", name:"Matematik", ic:"➕"},
+  {id:"sc", name:"Sains", ic:"🔬"},
+  {id:"read", name:"Membaca", ic:"📚"},
+  {id:"isl", name:"Agama", ic:"🕌"},
+];
+const REASONS = [
+  {id:"tired", t:"Penat"},
+  {id:"notime", t:"Tiada masa"},
+  {id:"hard", t:"Susah faham"},
+  {id:"forgot", t:"Terlupa"},
+];
+const TIMES = ["4:00 ptg","5:00 ptg","6:00 ptg","8:00 mlm"];
+
+/* default templates per year group */
+function defaultPlan(year){
+  const subs = year===4 ? ["bm","mt","read"] : ["bm","bi","mt","sc"];
+  const time = year===4 ? "5:00 ptg" : "5:00 ptg";
+  const mins = year===4 ? 20 : 30;
+  const plan = [];
+  const wkdays = [0,1,2,3,4]; // Isnin-Jumaat
+  wkdays.forEach((d,i)=>{
+    const sub = subs[i % subs.length];
+    plan.push({day:d, subject:sub, time, mins});
+  });
+  return plan;
+}
+
+/* ============ date helpers ============ */
+const todayKey = ()=> new Date().toISOString().slice(0,10);
+function todayDow(){ let d=new Date().getDay(); return d===0?6:d-1; } // Mon=0..Sun=6
+function weekDates(){
+  const out=[]; const now=new Date(); const dow=todayDow();
+  for(let i=0;i<7;i++){ const dt=new Date(now); dt.setDate(now.getDate()-dow+i); out.push(dt.toISOString().slice(0,10)); }
+  return out;
+}
+
+/* ============ app state ============ */
+let S = { role:null, pupil:null, plan:null, view:null };
+const el = document.getElementById('app');
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
+function subjName(id){ const s=SUBJECTS.find(x=>x.id===id); return s?s.name:id; }
+function subjIc(id){ const s=SUBJECTS.find(x=>x.id===id); return s?s.ic:"•"; }
+
+const sprout = `<svg class="sprout" viewBox="0 0 48 48" fill="none">
+  <path d="M24 44V22" stroke="#3a9d5d" stroke-width="3" stroke-linecap="round"/>
+  <path d="M24 26C24 26 14 24 12 16C20 14 24 22 24 26Z" fill="#3a9d5d"/>
+  <path d="M24 22C24 22 32 18 33 10C26 9 24 16 24 22Z" fill="#3a9d5d"/>
+  <path d="M16 44H32" stroke="#1f2a37" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+
+/* ================= LANDING ================= */
+function renderLanding(){
+  el.innerHTML = `
+    ${sprout}
+    <h1 class="center">Tabiat Belajar</h1>
+    <p class="center sub">Bina tabiat belajar harian — sedikit setiap hari.</p>
+    <div class="role-grid">
+      <button class="role" onclick="goPupilLogin()">
+        <span class="emo">🌱</span><span><b>Murid</b><span>Buat jadual & tanda harian</span></span>
+      </button>
+      <button class="role" onclick="goParentLogin()">
+        <span class="emo">👀</span><span><b>Ibu Bapa</b><span>Lihat kemajuan anak</span></span>
+      </button>
+      <button class="role" onclick="goTeacherLogin()">
+        <span class="emo">📊</span><span><b>Guru</b><span>Papan pemuka kelas</span></span>
+      </button>
+    </div>
+    <p class="center muted" style="margin-top:18px;font-size:.8rem">Tahun 4 & Tahun 5</p>
+  `;
+}
+
+/* ================= PUPIL LOGIN ================= */
+function goPupilLogin(){
+  const firstCC = Object.keys(CLASSES)[0];
+  el.innerHTML = `
+    <button class="link" onclick="renderLanding()">← Kembali</button>
+    <div class="card">
+      <h2>Masuk sebagai Murid</h2>
+      <p class="sub">Pilih kelas dan nama kamu.</p>
+      <label>Kelas</label>
+      <select id="cc" onchange="onClassChange()">${classOptions()}</select>
+      <label>Nama</label>
+      <select id="nm">${nameOptions(firstCC)}</select>
+      <button class="btn btn-leaf" style="margin-top:18px" onclick="pupilLogin()">Mula</button>
+    </div>`;
+}
+function onClassChange(){
+  const cc=document.getElementById('cc').value;
+  document.getElementById('nm').innerHTML=nameOptions(cc);
+}
+
+async function pupilLogin(){
+  const cc=document.getElementById('cc').value;
+  const nm=document.getElementById('nm').value;
+  if(!cc||!nm){ toast("Pilih kelas & nama"); return; }
+  const year=CLASSES[cc].year;
+  const id = cc+"_"+nm.toLowerCase().replace(/[^a-z0-9]/g,"");
+  S.role="pupil";
+  S.pupil = {id, name:nm, classCode:cc, year};
+  let plan = await Store.get("plan:"+id);
+  await Store.sset("roster:"+id, {id, name:nm, classCode:cc, year});
+  if(!plan){ renderSetupIntro(); }
+  else { S.plan=plan; renderCheckin(); }
+}
+
+/* ================= SETUP ================= */
+function renderSetupIntro(){
+  const y=S.pupil.year;
+  if(y===4){
+    // Yr4: confirm-a-template
+    S._draft = defaultPlan(4);
+    renderYr4Confirm();
+  } else {
+    // Yr5: wizard
+    S._wiz = {step:0, subjects:["bm","bi","mt"], days:[0,1,2,3,4], time:"5:00 ptg", mins:30};
+    renderYr5Wizard();
+  }
+}
+
+/* --- Yr4: confirm/edit a ready-made plan --- */
+function renderYr4Confirm(){
+  const rows = S._draft.map((p,i)=>`
+    <div class="slot">
+      <div class="slot-top">
+        <div class="slot-info"><b>${subjIc(p.subject)} ${subjName(p.subject)}</b>
+        <div class="t">${DAYS[p.day]} • ${p.time} • ${p.mins} min</div></div>
+        <select onchange="yr4Time(${i},this.value)" style="width:auto">
+          ${TIMES.map(t=>`<option ${t===p.time?'selected':''}>${t}</option>`).join('')}
+        </select>
+      </div>
+    </div>`).join('');
+  el.innerHTML = `
+    <button class="link" onclick="goPupilLogin()">← Kembali</button>
+    <h2>Hai ${S.pupil.name.split(' ')[0]}! 🌱</h2>
+    <p class="sub">Ini jadual belajar kamu. Tukar masa jika perlu, kemudian sahkan.</p>
+    <div class="card">${rows}</div>
+    <button class="btn btn-leaf" onclick="savePlan(window.__draft)">Sahkan jadual saya</button>
+  `;
+  window.__draft = S._draft;
+}
+function yr4Time(i,v){ S._draft[i].time=v; window.__draft=S._draft; }
+
+/* --- Yr5: 4-step wizard --- */
+function renderYr5Wizard(){
+  const w=S._wiz;
+  const dots = [0,1,2,3].map(i=>`<i class="${i<=w.step?'on':''}"></i>`).join('');
+  let body="";
+  if(w.step===0){
+    body=`<h2>Pilih subjek</h2><p class="sub">Pilih subjek untuk belajar minggu ini (2–4 subjek).</p>
+      <div class="subj-grid" style="margin-top:12px">
+        ${SUBJECTS.map(s=>`<button class="subj ${w.subjects.includes(s.id)?'on':''}" onclick="wizSubj('${s.id}')">
+          <span class="ic">${s.ic}</span>${s.name}</button>`).join('')}
+      </div>`;
+  } else if(w.step===1){
+    body=`<h2>Pilih hari</h2><p class="sub">Hari mana kamu akan belajar?</p>
+      <div class="daysel" style="margin-top:12px">
+        ${DAYS.map((d,i)=>`<button class="${w.days.includes(i)?'on':''}" onclick="wizDay(${i})">${DAYS_SHORT[i]}</button>`).join('')}
+      </div>`;
+  } else if(w.step===2){
+    body=`<h2>Pukul berapa?</h2><p class="sub">Masa belajar setiap hari.</p>
+      <div class="timesel" style="margin-top:12px;flex-wrap:wrap">
+        ${TIMES.map(t=>`<button class="${w.time===t?'on':''}" onclick="wizTime('${t}')">${t}</button>`).join('')}
+      </div>
+      <label style="margin-top:18px">Berapa lama setiap sesi?</label>
+      <div class="timesel">
+        ${[20,30,40].map(m=>`<button class="${w.mins===m?'on':''}" onclick="wizMins(${m})">${m} min</button>`).join('')}
+      </div>`;
+  } else {
+    const plan = buildWizPlan();
+    body=`<h2>Sahkan jadual</h2><p class="sub">Inilah jadual kamu. Boleh tukar bila-bila masa nanti.</p>
+      <div class="card" style="margin-top:12px">
+        ${plan.map(p=>`<div class="slot"><div class="slot-top"><div class="slot-info">
+        <b>${subjIc(p.subject)} ${subjName(p.subject)}</b>
+        <div class="t">${DAYS[p.day]} • ${p.time} • ${p.mins} min</div></div></div></div>`).join('')}
+      </div>`;
+  }
+  const nextLabel = w.step===3 ? "Sahkan jadual saya" : "Seterusnya →";
+  const nextFn = w.step===3 ? "savePlan(buildWizPlan())" : "wizNext()";
+  el.innerHTML = `
+    <button class="link" onclick="${w.step===0?'goPupilLogin()':'wizBack()'}">← Kembali</button>
+    <div class="step-dots">${dots}</div>
+    ${body}
+    <button class="btn ${w.step===3?'btn-leaf':''}" style="margin-top:18px" onclick="${nextFn}">${nextLabel}</button>
+  `;
+}
+function wizSubj(id){ const a=S._wiz.subjects; const i=a.indexOf(id);
+  if(i>=0){ if(a.length>2) a.splice(i,1); else toast("Pilih sekurang-kurangnya 2"); }
+  else { if(a.length<4) a.push(id); else toast("Maksimum 4 subjek"); } renderYr5Wizard(); }
+function wizDay(i){ const a=S._wiz.days; const j=a.indexOf(i);
+  if(j>=0){ if(a.length>1) a.splice(j,1); else toast("Pilih sekurang-kurangnya 1 hari"); } else a.push(i); renderYr5Wizard(); }
+function wizTime(t){ S._wiz.time=t; renderYr5Wizard(); }
+function wizMins(m){ S._wiz.mins=m; renderYr5Wizard(); }
+function wizNext(){ S._wiz.step++; renderYr5Wizard(); }
+function wizBack(){ S._wiz.step--; renderYr5Wizard(); }
+function buildWizPlan(){
+  const w=S._wiz; const plan=[]; const days=[...w.days].sort((a,b)=>a-b);
+  days.forEach((d,i)=>{ plan.push({day:d, subject:w.subjects[i % w.subjects.length], time:w.time, mins:w.mins}); });
+  return plan;
+}
+
+async function savePlan(plan){
+  S.plan=plan;
+  await Store.set("plan:"+S.pupil.id, plan);
+  toast("Jadual disimpan! 🌱");
+  renderCheckin();
+}
+
+/* ================= CHECK-IN ================= */
+async function renderCheckin(){
+  const tk=todayKey(); const dow=todayDow();
+  const todays = S.plan.filter(p=>p.day===dow);
+  const log = await Store.get("log:"+S.pupil.id+":"+tk) || {};
+  S._log = log;
+  let slotHtml;
+  if(todays.length===0){
+    slotHtml = `<div class="card center"><p style="font-size:2rem">🌤️</p>
+      <b>Tiada sesi dirancang hari ini</b>
+      <p class="sub">Berehat atau buat ulangkaji ringan. Jumpa esok!</p></div>`;
+  } else {
+    slotHtml = todays.map((p,i)=>{
+      const k=p.subject+"_"+i;
+      const st=log[k];
+      return `<div class="slot ${st?.status||''}" id="slot_${k}">
+        <div class="slot-top">
+          <div class="slot-info"><b>${subjIc(p.subject)} ${subjName(p.subject)}</b>
+            <div class="t">${p.time} • ${p.mins} min</div></div>
+          <div class="mark">
+            <button class="${st?.status==='done'?'on-done':''}" onclick="mark('${k}','${p.subject}','done')">✓</button>
+            <button class="${st?.status==='skip'?'on-skip':''}" onclick="mark('${k}','${p.subject}','skip')">✕</button>
+          </div>
+        </div>
+        <div class="followup ${st?.status?'':'hidden'}" id="fu_${k}">${followupHtml(k,st)}</div>
+      </div>`;
+    }).join('');
+  }
+  el.innerHTML = `
+    <div class="topbar">
+      <div><b>${S.pupil.name.split(' ')[0]}</b> <span class="pill pill-leaf">Tahun ${S.pupil.year}</span></div>
+      <button class="link" onclick="renderLanding()">Keluar</button>
+    </div>
+    <h2>${DAYS[dow]} — tanda hari ini</h2>
+    <p class="sub">Tekan ✓ jika sudah belajar, ✕ jika belum.</p>
+    ${slotHtml}
+    <div id="reward"></div>
+    <button class="btn-ghost btn" style="margin-top:14px" onclick="openEdit()">✎ Ubah jadual saya</button>
+  `;
+  renderReward();
+}
+function followupHtml(k,st){
+  if(!st) return "";
+  if(st.status==='done'){
+    return `<div class="muted" style="font-size:.85rem;font-weight:700">Macam mana rasanya?</div>
+      <div class="emo-row">
+        ${[['😊','easy'],['😐','ok'],['😣','hard']].map(([e,v])=>
+          `<button class="${st.rating===v?'on':''}" onclick="setRating('${k}','${v}')">${e}</button>`).join('')}
+      </div>`;
+  } else {
+    return `<div class="muted" style="font-size:.85rem;font-weight:700">Apa yang berlaku?</div>
+      <div class="chips">
+        ${REASONS.map(r=>`<button class="chip ${st.reason===r.id?'on':''}" onclick="setReason('${k}','${r.id}')">${r.t}</button>`).join('')}
+      </div>`;
+  }
+}
+async function mark(k,subject,status){
+  if(!S._log[k]) S._log[k]={};
+  S._log[k].status=status; S._log[k].subject=subject;
+  if(status==='done') delete S._log[k].reason; else delete S._log[k].rating;
+  await persistLog();
+  const slot=document.getElementById('slot_'+k);
+  slot.classList.remove('done','skip'); slot.classList.add(status);
+  const mk=slot.querySelector('.mark');
+  mk.children[0].classList.toggle('on-done',status==='done');
+  mk.children[1].classList.toggle('on-skip',status==='skip');
+  const fu=document.getElementById('fu_'+k); fu.classList.remove('hidden'); fu.innerHTML=followupHtml(k,S._log[k]);
+  renderReward();
+}
+async function setRating(k,v){ S._log[k].rating=v; await persistLog(); document.getElementById('fu_'+k).innerHTML=followupHtml(k,S._log[k]); toast("Terima kasih!"); }
+async function setReason(k,v){ S._log[k].reason=v; await persistLog(); document.getElementById('fu_'+k).innerHTML=followupHtml(k,S._log[k]); toast("Tak apa, cuba lagi esok 💪"); }
+
+async function persistLog(){
+  const tk=todayKey();
+  // single Firestore doc holds both meta (for teacher query) and entries
+  await Store.set("slog:"+S.pupil.id+":"+tk, {
+    pupil:S.pupil.id, name:S.pupil.name, year:S.pupil.year, classCode:S.pupil.classCode,
+    date:tk, entries:S._log
+  });
+}
+
+async function renderReward(){
+  const dates=weekDates();
+  let daysActive=0; const dotHtml=[];
+  for(let i=0;i<7;i++){
+    const lg=await Store.get("log:"+S.pupil.id+":"+dates[i]);
+    const any = lg && Object.values(lg).some(e=>e.status);
+    if(any) daysActive++;
+    dotHtml.push(`<div class="d"><div class="dot ${any?'fill':''}">${any?'🌱':''}</div><div class="lab">${DAYS_SHORT[i]}</div></div>`);
+  }
+  const r=document.getElementById('reward'); if(!r) return;
+  r.innerHTML = `
+    <div class="card">
+      <b>Minggu ini</b>
+      <div class="week">${dotHtml.join('')}</div>
+      <div class="streak"><span style="font-size:1.6rem">🔥</span>
+        <div><div class="big">${daysActive} hari</div>
+        <div class="sub">kamu menanda minggu ini — teruskan!</div></div></div>
+    </div>`;
+}
+
+function openEdit(){
+  if(S.pupil.year===4){ S._draft = JSON.parse(JSON.stringify(S.plan)); renderYr4Confirm(); }
+  else { S._wiz={step:0, subjects:[...new Set(S.plan.map(p=>p.subject))], days:[...new Set(S.plan.map(p=>p.day))], time:S.plan[0]?.time||"5:00 ptg", mins:S.plan[0]?.mins||30}; renderYr5Wizard(); }
+}
+
+/* ================= PARENT ================= */
+function goParentLogin(){
+  const firstCC = Object.keys(CLASSES)[0];
+  el.innerHTML=`
+    <button class="link" onclick="renderLanding()">← Kembali</button>
+    <div class="card">
+      <h2>Lihat kemajuan anak</h2>
+      <p class="sub">Pilih kelas dan nama anak.</p>
+      <label>Kelas</label>
+      <select id="cc" onchange="onParentClassChange()">${classOptions()}</select>
+      <label>Nama Anak</label>
+      <select id="nm">${nameOptions(firstCC)}</select>
+      <button class="btn" style="margin-top:18px" onclick="parentView()">Lihat</button>
+    </div>`;
+}
+function onParentClassChange(){
+  const cc=document.getElementById('cc').value;
+  document.getElementById('nm').innerHTML=nameOptions(cc);
+}
+async function parentView(){
+  const cc=document.getElementById('cc').value;
+  const nm=document.getElementById('nm').value;
+  const id=cc+"_"+nm.toLowerCase().replace(/[^a-z0-9]/g,"");
+  const dates=weekDates(); let done=0,planned=0,active=0;
+  const plan=await Store.get("plan:"+id);
+  if(!plan){ el.innerHTML=`<button class="link" onclick="goParentLogin()">← Kembali</button>
+    <div class="card center"><p style="font-size:2rem">🔍</p><b>Tiada rekod dijumpai</b>
+    <p class="sub">Pastikan kod kelas & nama betul, dan anak sudah buat jadual.</p></div>`; return; }
+  for(const d of dates){
+    const lg=await Store.get("log:"+id+":"+d);
+    if(lg){ const vals=Object.values(lg); if(vals.some(e=>e.status))active++;
+      done+=vals.filter(e=>e.status==='done').length; planned+=vals.length; }
+  }
+  const dow=todayDow(); // planned this week = plan entries * (weekday occurred)
+  const pct = planned?Math.round(done/planned*100):0;
+  el.innerHTML=`
+    <button class="link" onclick="renderLanding()">← Kembali</button>
+    <h2>${nm.split(' ')[0]} — minggu ini</h2>
+    <p class="sub">Ringkasan kemajuan. Galakkan, jangan paksa 🙂</p>
+    <div class="card">
+      <div class="stat"><span>Hari aktif minggu ini</span><span class="n">${active}/7</span></div>
+      <div class="stat"><span>Sesi disiapkan</span><span class="n">${done}</span></div>
+      <div class="stat"><span>Kadar siap</span><span class="n">${pct}%</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+    </div>
+    <p class="muted center" style="font-size:.8rem">Ibu bapa hanya nampak ringkasan — bukan butiran perasaan anak, supaya anak rasa selamat untuk jujur.</p>`;
+}
+
+/* ================= TEACHER ================= */
+function goTeacherLogin(){
+  el.innerHTML=`
+    <button class="link" onclick="renderLanding()">← Kembali</button>
+    <div class="card">
+      <h2>Papan Pemuka Guru</h2>
+      <p class="sub">Pilih kelas untuk lihat data.</p>
+      <label>Kelas</label>
+      <select id="cc">${classOptions()}</select>
+      <button class="btn" style="margin-top:18px" onclick="teacherView()">Buka</button>
+    </div>`;
+}
+async function teacherView(){
+  const cc=document.getElementById('cc').value;
+  const dates=weekDates();
+  const pupils=await DB.pupilsByClass(cc);
+  if(pupils.length===0){ el.innerHTML=`<button class="link" onclick="goTeacherLogin()">← Kembali</button>
+    <div class="card center"><p style="font-size:2rem">📋</p><b>Tiada murid dalam kod "${cc}"</b>
+    <p class="sub">Murid perlu daftar dengan kod kelas ini dahulu.</p></div>`; return; }
+  // aggregate
+  let totDone=0, totPlanned=0;
+  const heat={}; // key day_subject -> {done,skip}
+  const reasons={tired:0,notime:0,hard:0,forgot:0};
+  const ratings={easy:0,ok:0,hard:0};
+  const byYear={4:{active:0,n:0},5:{active:0,n:0}};
+  for(const p of pupils){
+    byYear[p.year].n++;
+    let activeDays=0;
+    for(const d of dates){
+      const lg=await Store.sget("slog:"+p.id+":"+d);
+      if(!lg) continue;
+      const dow=DAYS.findIndex((_,i)=>{ const dt=new Date(d); let g=dt.getDay(); g=g===0?6:g-1; return g===i; });
+      let any=false;
+      Object.entries(lg.entries).forEach(([k,e])=>{
+        if(!e.status) return; any=true;
+        totPlanned++; if(e.status==='done') totDone++;
+        const hk=dow+"_"+(e.subject||k.split('_')[0]);
+        heat[hk]=heat[hk]||{done:0,skip:0}; heat[hk][e.status]++;
+        if(e.reason) reasons[e.reason]=(reasons[e.reason]||0)+1;
+        if(e.rating) ratings[e.rating]=(ratings[e.rating]||0)+1;
+      });
+      if(any) activeDays++;
+    }
+    if(activeDays>0) byYear[p.year].active++;
+  }
+  const pct=totPlanned?Math.round(totDone/totPlanned*100):0;
+  // top skip slot
+  let topSkip=null,maxSkip=0;
+  Object.entries(heat).forEach(([k,v])=>{ if(v.skip>maxSkip){maxSkip=v.skip;topSkip=k;} });
+  let skipMsg="Tiada corak ponteng ketara — bagus!";
+  if(topSkip&&maxSkip>0){ const [d,sub]=topSkip.split('_'); skipMsg=`Paling kerap dilangkau: <b>${subjName(sub)} pada ${DAYS[d]}</b> (${maxSkip}×). Mungkin slot ini perlu disemak.`; }
+  const topReason=Object.entries(reasons).sort((a,b)=>b[1]-a[1])[0];
+  const reasonLabel = REASONS.find(r=>r.id===topReason?.[0])?.t || "—";
+  // heat table (weekdays x subjects present)
+  const subjsPresent=[...new Set(Object.keys(heat).map(k=>k.split('_')[1]))];
+  let heatTable="";
+  if(subjsPresent.length){
+    heatTable=`<table class="heat"><tr><th></th>${[0,1,2,3,4].map(d=>`<th>${DAYS_SHORT[d]}</th>`).join('')}</tr>
+      ${subjsPresent.map(sub=>`<tr><th>${subjIc(sub)}</th>${[0,1,2,3,4].map(d=>{
+        const v=heat[d+"_"+sub]; if(!v) return `<td class="muted">–</td>`;
+        const tot=v.done+v.skip; const r=tot?Math.round(v.done/tot*100):0;
+        const bg = r>=70?'#e3f1e8':r>=40?'#fdeecd':'#f6e7e0';
+        return `<td style="background:${bg}">${r}%</td>`;
+      }).join('')}</tr>`).join('')}
+    </table><p class="muted" style="font-size:.72rem;margin-top:6px">% sesi disiapkan ikut hari & subjek. Hijau = baik, merah = banyak dilangkau.</p>`;
+  }
+  el.innerHTML=`
+    <div class="topbar"><h2>Kelas ${cc} — minggu ini</h2><button class="link" onclick="renderLanding()">Keluar</button></div>
+    <p class="sub">${pupils.length} murid • PDCA Check-phase</p>
+    <div class="card">
+      <div class="stat"><span>Kadar siap kelas</span><span class="n">${pct}%</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="stat" style="margin-top:8px"><span>Sesi disiapkan</span><span class="n">${totDone}</span></div>
+    </div>
+    <div class="card">
+      <b>Penglibatan ikut tahun</b>
+      <div class="stat"><span>Tahun 4 aktif</span><span class="n">${byYear[4].active}/${byYear[4].n||0}</span></div>
+      <div class="stat"><span>Tahun 5 aktif</span><span class="n">${byYear[5].active}/${byYear[5].n||0}</span></div>
+      <p class="muted" style="font-size:.75rem;margin-top:6px">"Aktif" = menanda ≥1 hari minggu ini (petunjuk pembentukan tabiat).</p>
+    </div>
+    <div class="card">
+      <b>Corak ponteng</b>
+      <p class="sub" style="margin-top:6px">${skipMsg}</p>
+      <p class="sub">Sebab paling biasa: <span class="pill pill-clay">${reasonLabel}</span></p>
+      ${heatTable}
+    </div>
+    <div class="card">
+      <b>Perasaan murid (rahsia dari ibu bapa)</b>
+      <div class="stat"><span>😊 Senang</span><span class="n">${ratings.easy||0}</span></div>
+      <div class="stat"><span>😐 Okay</span><span class="n">${ratings.ok||0}</span></div>
+      <div class="stat"><span>😣 Susah</span><span class="n">${ratings.hard||0}</span></div>
+      <p class="muted" style="font-size:.75rem;margin-top:6px">Banyak 😣 pada satu subjek = sasaran untuk bantuan tambahan.</p>
+    </div>
+    <button class="btn-ghost btn" onclick="exportCSV('${cc}')">⬇ Muat turun CSV (untuk SIP)</button>
+  `;
+  window.__pupils=pupils;
+}
+
+async function exportCSV(cc){
+  const dates=weekDates();
+  const rows=[["date","pupil_id","name","year","class","subject","status","rating","reason"]];
+  for(const p of (window.__pupils||[])){
+    for(const d of dates){
+      const lg=await Store.sget("slog:"+p.id+":"+d);
+      if(!lg) continue;
+      Object.entries(lg.entries).forEach(([k,e])=>{
+        if(!e.status) return;
+        rows.push([d,p.id,p.name,p.year,cc,(e.subject||k.split('_')[0]),e.status,e.rating||"",e.reason||""]);
+      });
+    }
+  }
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob=new Blob([csv],{type:"text/csv"}); const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=`tabiat_${cc}_${todayKey()}.csv`; a.click();
+  URL.revokeObjectURL(url); toast("CSV dimuat turun");
+}
+
+/* ============ boot ============ */
+if(!CONFIG_READY){
+  el.innerHTML = `<div class="card" style="border-color:var(--clay)">
+    <h2>⚙️ Firebase belum disambung</h2>
+    <p class="sub">Tampal config projek Firebase baharu kamu di bahagian atas fail
+    (cari <b>PASTE_HERE</b>), kemudian muat semula. Lihat nota arahan yang disertakan.</p></div>`;
+} else {
+  renderLanding();
+}
+</script>
+</body>
+</html>
